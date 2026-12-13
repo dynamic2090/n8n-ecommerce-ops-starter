@@ -1,0 +1,184 @@
+{
+  "name": "Daily sales briefing (free starter)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Free starter — Daily sales briefing\n\n**What it does** — reads a pasted order export, adds up one day of revenue, orders, AOV and refunds, compares that day with the days before it, and writes a chat-ready message. No credentials, no sheet, no API: press **Execute workflow** and it runs.\n\n**3 steps**\n1. Open **Paste your order rows** and replace `csv` with your own export (Shopify / WooCommerce / Smartstore / Coupang / Etsy). Keep the header line.\n2. Press **Execute workflow**.\n3. Read the text in **Build briefing** → output, or enable **Send to chat (optional)** to post it automatically.\n\n**Columns** — matched loosely: `order_date` `status` `product` `quantity` `amount` `refund_amount` `channel`. Extra columns are ignored; Korean headers (`주문일`, `금액`, `상태`…) work too.\n\n**Full pack** — the paid K-Commerce Ops Pack adds a Google Sheets reader, a 09:00 schedule, price & stock monitoring, review summarisation and a KPI history tab: https://goodnews02.gumroad.com/l/kcommerce-ops-pack?code=LAUNCH10\n\nMIT licensed · free to change and reuse.",
+        "height": 640,
+        "width": 620,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1180,
+        200
+      ],
+      "id": "fc11c0dd-bfe9-59d6-9e27-fd1b4bf76961",
+      "name": "Read me first"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        320
+      ],
+      "id": "9de5aff4-822e-570b-b9f1-e39893f56eb9",
+      "name": "Start"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ccea00bc-019f-5bd0-a196-d85df6233a2e",
+              "name": "csv",
+              "value": "order_id,order_date,status,product,quantity,amount,refund_amount,channel,customer_type\nS-1001,2026-12-12,paid,Moss Glass Terrarium,1,29.00,0,shopify,new\nS-1002,2026-12-12,paid,Ceramic Bowl 2-pack,1,34.00,0,shopify,returning\nS-1003,2026-12-12,shipped,Self-Watering Pot,2,30.00,0,etsy,new\nS-1004,2026-12-12,shipped,Moss Glass Terrarium,1,29.00,0,shopify,new\nS-1005,2026-12-12,completed,Ceramic Bowl 2-pack,1,34.00,0,amazon,returning\nS-1006,2026-12-12,부분환불,Self-Watering Pot,1,15.00,7.50,etsy,new\nS-1007,2026-12-11,delivered,Moss Glass Terrarium,2,58.00,0,shopify,returning\nS-1008,2026-12-11,delivered,Self-Watering Pot,1,15.00,0,etsy,new\nS-1009,2026-12-11,paid,Ceramic Bowl 2-pack,3,102.00,0,shopify,new\nS-1010,2026-12-11,cancelled,Moss Glass Terrarium,1,29.00,0,amazon,new\nS-1011,2026-12-11,구매확정,Moss Glass Terrarium,1,29.00,0,shopify,returning\nS-1012,2026-12-10,delivered,Self-Watering Pot,2,30.00,0,etsy,new\nS-1013,2026-12-10,delivered,Ceramic Bowl 2-pack,1,34.00,0,shopify,new\nS-1014,2026-12-10,refunded,Moss Glass Terrarium,1,29.00,29.00,amazon,new\nS-1015,2026-12-09,completed,Moss Glass Terrarium,1,29.00,0,shopify,returning\nS-1016,2026-12-09,delivered,Self-Watering Pot,1,15.00,0,etsy,new\nS-1017,2026-12-08,delivered,Ceramic Bowl 2-pack,2,68.00,0,shopify,new\nS-1018,2026-12-08,paid,Moss Glass Terrarium,1,29.00,0,etsy,new\nS-1019,2026-12-07,delivered,Self-Watering Pot,3,45.00,0,shopify,returning\nS-1020,2026-12-07,completed,Ceramic Bowl 2-pack,1,34.00,0,shopify,new",
+              "type": "string"
+            },
+            {
+              "id": "7f22210d-fb39-54e1-a2ab-c77cb048a3b1",
+              "name": "currency",
+              "value": "$",
+              "type": "string"
+            },
+            {
+              "id": "2c70b879-15e7-5f17-80e7-21353a2cddd7",
+              "name": "asOfDate",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "32fb277e-12b9-5423-ae3a-945ef7b074f5",
+              "name": "anomalyDropPct",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "d2a963cc-92e9-5377-88dc-448d095e65cf",
+              "name": "anomalyRefundRatePct",
+              "value": 5,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -180,
+        320
+      ],
+      "id": "37cc4721-01ff-5dcc-b98c-efd93878b3a1",
+      "name": "Paste your order rows"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────────────────────────────────────\n//  STEP 1 — PARSE THE PASTED CSV\n//  Put your marketplace export (Shopify / WooCommerce / Smartstore / Coupang /\n//  Etsy / a Google Sheet copy) into the \"Paste your order rows\" node above,\n//  as the text field `csv`. Header order and extra columns do not matter.\n//  One item comes out per order line, so the next node can just read $json.\n// ─────────────────────────────────────────────────────────────────────────────\nconst csvText = String($input.first().json.csv || '')\n  .replace(/\\r\\n/g, '\\n')\n  .replace(/\\r/g, '\\n')\n  .trim();\n\nif (!csvText) {\n  throw new Error('The \"csv\" field is empty — paste an order export into the previous node.');\n}\n\nfunction splitCsvLine(line) {\n  const cells = [];\n  let cell = '';\n  let quoted = false;\n  for (let i = 0; i < line.length; i++) {\n    const ch = line[i];\n    if (quoted) {\n      if (ch === '\"' && line[i + 1] === '\"') { cell += '\"'; i++; }\n      else if (ch === '\"') quoted = false;\n      else cell += ch;\n    } else if (ch === '\"') {\n      quoted = true;\n    } else if (ch === ',' || ch === '\\t' || ch === ';') {\n      cells.push(cell);\n      cell = '';\n    } else {\n      cell += ch;\n    }\n  }\n  cells.push(cell);\n  return cells.map((c) => c.trim());\n}\n\nconst lines = csvText.split('\\n').filter((line) => line.trim() !== '');\nif (lines.length < 2) {\n  throw new Error('The CSV needs a header line and at least one order row.');\n}\n\nconst header = splitCsvLine(lines[0]);\nconst rows = lines.slice(1).map((line) => {\n  const cells = splitCsvLine(line);\n  const row = {};\n  header.forEach((key, index) => {\n    row[key] = cells[index] === undefined ? '' : cells[index];\n  });\n  return { json: row };\n});\n\nif (!rows.length) {\n  throw new Error('No order rows under the header line.');\n}\n\nreturn rows;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        320
+      ],
+      "id": "de173d86-84e5-5eb5-bb40-429841970e65",
+      "name": "Parse CSV"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────────────────────────────────────\n//  STEP 2 — BUILD THE DAILY BRIEFING\n//  Revenue, orders, AOV, refunds and units for one day, compared with the\n//  average of the days before it, plus top products, channels and flags.\n//\n//  Columns are matched loosely (order_date / date / 주문일 …) and status words\n//  are understood in English and Korean, because marketplace exports differ.\n//  Output: one item with `text` (chat-ready) and the numbers as fields.\n// ─────────────────────────────────────────────────────────────────────────────\n\nconst settings = $('Paste your order rows').first().json;\n\n// ── helpers ──────────────────────────────────────────────────────────────────\nconst ALIASES = {\n  date: ['orderdate', 'date', 'createdat', 'paidat', 'timestamp', 'datetime', '주문일', '주문일시'],\n  amount: ['amount', 'total', 'totalamount', 'ordertotal', 'paid', 'price', '결제금액', '금액', '합계'],\n  refund: ['refundamount', 'refund', 'refunded', '환불금액'],\n  status: ['status', 'orderstatus', 'state', '주문상태', '상태'],\n  product: ['product', 'productname', 'item', 'itemname', 'sku', '상품명', '상품'],\n  quantity: ['quantity', 'qty', 'count', '수량'],\n  channel: ['channel', 'source', 'marketplace', 'platform', '판매처', '채널'],\n};\n\nconst clean = (value) => String(value === undefined || value === null ? '' : value).trim();\nconst norm = (value) => clean(value).toLowerCase().replace(/[^a-z0-9가-힣]/g, '');\n\nfunction buildColumnMap(row) {\n  const keys = Object.keys(row || {});\n  const map = {};\n  Object.keys(ALIASES).forEach((field) => {\n    for (const alias of ALIASES[field]) {\n      const hit = keys.find((key) => norm(key) === alias);\n      if (hit !== undefined) { map[field] = hit; break; }\n    }\n  });\n  return map;\n}\n\nfunction pick(row, map, field, fallback) {\n  const key = map[field];\n  if (key === undefined) return fallback;\n  const value = row[key];\n  return value === undefined || value === null || clean(value) === '' ? fallback : value;\n}\n\nfunction parseAmount(value) {\n  if (value === undefined || value === null) return 0;\n  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;\n  let text = clean(value);\n  const negative = (text.startsWith('(') && text.endsWith(')')) || text.startsWith('-');\n  text = text.replace(/[^0-9.,]/g, '');\n  if (/,\\d{1,2}$/.test(text) && text.indexOf('.') >= 0) {\n    text = text.replace(/\\./g, '').replace(',', '.');\n  } else {\n    text = text.replace(/,/g, '');\n  }\n  const number = parseFloat(text);\n  if (!Number.isFinite(number)) return 0;\n  return negative ? -number : number;\n}\n\n// day key YYYY-MM-DD, read without a timezone so a row never drifts a day\nfunction parseDayKey(value) {\n  const text = clean(value);\n  if (!text) return null;\n  let m = text.match(/^(\\d{4})[-./년\\s]+(\\d{1,2})[-./월\\s]+(\\d{1,2})/);\n  if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;\n  m = text.match(/^(\\d{1,2})[-./](\\d{1,2})[-./](\\d{4})/);\n  if (m) return `${m[3]}-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;\n  m = text.match(/^(\\d{4})(\\d{2})(\\d{2})/);\n  if (m) return `${m[1]}-${m[2]}-${m[3]}`;\n  return null;\n}\n\nconst CANCELLED = ['cancelled', 'canceled', 'cancel', '취소', '주문취소', '입금전'];\nconst REFUNDED = ['refunded', 'refund', 'returned', 'return', '환불', '환불완료', '반품', '부분환불'];\n\nfunction statusKind(status) {\n  const text = clean(status).toLowerCase().replace(/\\s/g, '');\n  if (!text) return 'revenue';\n  if (CANCELLED.some((word) => text.includes(word))) return 'cancelled';\n  if (REFUNDED.some((word) => text.includes(word))) return 'refunded';\n  return 'revenue';\n}\n\nconst currency = clean(settings.currency) || '$';\nfunction money(value) {\n  const rounded = Math.round((Number(value) || 0) * 100) / 100;\n  const negative = rounded < 0;\n  const abs = Math.abs(rounded);\n  const text = Number.isInteger(abs)\n    ? String(abs).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',')\n    : abs.toFixed(2).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');\n  return (negative ? '-' : '') + currency + text;\n}\nconst pctChange = (now, before) => (before > 0 ? ((now - before) / before) * 100 : null);\nconst round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;\n\n// ── fold the rows into per-day buckets ───────────────────────────────────────\nconst rows = $input.all().map((item) => item.json || {});\nconst columns = buildColumnMap(rows[0]);\n\nconst days = {};\nconst products = {};\nconst channels = {};\nlet undated = 0;\n\nfor (const row of rows) {\n  const key = parseDayKey(pick(row, columns, 'date'));\n  if (!key) { undated++; continue; }\n  if (!days[key]) days[key] = { orders: 0, revenue: 0, refunds: 0, units: 0, cancelled: 0 };\n  const day = days[key];\n  const kind = statusKind(pick(row, columns, 'status'));\n\n  if (kind === 'cancelled') { day.cancelled++; continue; }\n\n  const amount = parseAmount(pick(row, columns, 'amount'));\n  const refund = parseAmount(pick(row, columns, 'refund'));\n  const quantity = Math.max(1, Math.round(parseAmount(pick(row, columns, 'quantity', 1))) || 1);\n\n  day.orders++;\n  day.revenue += amount;\n  day.units += quantity;\n  day.refunds += refund > 0 ? refund : kind === 'refunded' ? amount : 0;\n\n  const product = clean(pick(row, columns, 'product', 'Other')) || 'Other';\n  const channel = clean(pick(row, columns, 'channel', 'Other')) || 'Other';\n  if (!products[product]) products[product] = { product, revenue: 0, units: 0 };\n  products[product].revenue += amount;\n  products[product].units += quantity;\n  channels[channel] = (channels[channel] || 0) + amount;\n}\n\nconst keys = Object.keys(days).sort();\nif (!keys.length) {\n  throw new Error('No readable order dates found. Check the order_date column of your export.');\n}\n\nconst asOf = parseDayKey(settings.asOfDate) && days[parseDayKey(settings.asOfDate)]\n  ? parseDayKey(settings.asOfDate)\n  : keys[keys.length - 1];\nconst today = days[asOf];\nconst previous = keys.filter((key) => key < asOf).slice(-7);\n\n// top products / channels describe the reported day only\nconst todayProducts = {};\nconst todayChannels = {};\nfor (const row of rows) {\n  if (parseDayKey(pick(row, columns, 'date')) !== asOf) continue;\n  const kind = statusKind(pick(row, columns, 'status'));\n  if (kind === 'cancelled') continue;\n  const amount = parseAmount(pick(row, columns, 'amount'));\n  const quantity = Math.max(1, Math.round(parseAmount(pick(row, columns, 'quantity', 1))) || 1);\n  const product = clean(pick(row, columns, 'product', 'Other')) || 'Other';\n  const channel = clean(pick(row, columns, 'channel', 'Other')) || 'Other';\n  if (!todayProducts[product]) todayProducts[product] = { product, revenue: 0, units: 0 };\n  todayProducts[product].revenue += amount;\n  todayProducts[product].units += quantity;\n  todayChannels[channel] = (todayChannels[channel] || 0) + amount;\n}\n\nconst sum = (list, field) => list.reduce((total, key) => total + (days[key][field] || 0), 0);\nconst avgRevenue = previous.length ? sum(previous, 'revenue') / previous.length : 0;\nconst avgOrders = previous.length ? sum(previous, 'orders') / previous.length : 0;\nconst aov = today.orders ? today.revenue / today.orders : 0;\nconst refundRate = today.revenue > 0 ? (today.refunds / today.revenue) * 100 : 0;\nconst revenueChange = pctChange(today.revenue, avgRevenue);\nconst orderChange = pctChange(today.orders, avgOrders);\n\nconst dropThreshold = Math.abs(Number(settings.anomalyDropPct) || 30);\nconst refundThreshold = Math.abs(Number(settings.anomalyRefundRatePct) || 5);\nconst flags = [];\nif (revenueChange !== null && revenueChange <= -dropThreshold) {\n  flags.push(`Revenue ${Math.round(revenueChange)}% below the average of the previous ${previous.length} day(s) — check ads, stock-outs and traffic.`);\n}\nif (revenueChange !== null && revenueChange >= 50) {\n  flags.push(`Revenue ${Math.round(revenueChange)}% above the average — confirm the export was not imported twice.`);\n}\nif (refundRate >= refundThreshold) {\n  flags.push(`Refund rate ${refundRate.toFixed(1)}% of revenue — open the refunded orders and check the product.`);\n}\nif (today.cancelled >= Math.max(3, today.orders)) {\n  flags.push(`${today.cancelled} cancelled orders today — check payment failures and stock.`);\n}\nif (undated) flags.push(`${undated} row(s) had no readable date and were skipped.`);\n\nconst topProducts = Object.values(todayProducts).sort((a, b) => b.revenue - a.revenue).slice(0, 3);\nconst topChannels = Object.entries(todayChannels).sort((a, b) => b[1] - a[1]).slice(0, 3);\n\n// ── write it ────────────────────────────────────────────────────────────────\nconst lines = [];\nlines.push(`Daily sales briefing — ${asOf}`);\nlines.push('');\nlines.push(`• Revenue: ${money(today.revenue)}`);\nlines.push(`• Orders: ${today.orders} (units: ${today.units}, cancelled: ${today.cancelled})`);\nlines.push(`• AOV: ${money(aov)}`);\nlines.push(`• Refunds: ${money(today.refunds)} (${refundRate.toFixed(1)}% of revenue)`);\nif (previous.length) {\n  lines.push(`• vs previous ${previous.length} day(s): revenue ${revenueChange === null ? 'n/a' : (revenueChange >= 0 ? '+' : '') + Math.round(revenueChange) + '%'} (avg ${money(avgRevenue)}), orders ${orderChange === null ? 'n/a' : (orderChange >= 0 ? '+' : '') + Math.round(orderChange) + '%'}`);\n}\nif (topProducts.length) {\n  lines.push('');\n  lines.push('Top products');\n  topProducts.forEach((product) => {\n    lines.push(`  · ${product.product} — ${money(product.revenue)} (${product.units} ${product.units === 1 ? 'unit' : 'units'})`);\n  });\n}\nif (topChannels.length) {\n  lines.push('');\n  lines.push('Channels');\n  topChannels.forEach(([channel, revenue]) => lines.push(`  · ${channel} — ${money(revenue)}`));\n}\nlines.push('');\nlines.push(flags.length ? 'Flags' : 'No anomalies flagged.');\nflags.forEach((flag) => lines.push(`  ! ${flag}`));\n\nconst text = lines.join('\\n');\n\nreturn [{\n  json: {\n    text,\n    asOf,\n    revenue: Math.round(today.revenue * 100) / 100,\n    orders: today.orders,\n    units: today.units,\n    cancelled: today.cancelled,\n    aov: Math.round(aov * 100) / 100,\n    refunds: Math.round(today.refunds * 100) / 100,\n    refundRatePct: round1(refundRate),\n    revenueChangePct: revenueChange === null ? null : round1(revenueChange),\n    orderChangePct: orderChange === null ? null : round1(orderChange),\n    comparedDays: previous.length,\n    topProducts,\n    topChannels: topChannels.map(([channel, revenue]) => ({ channel, revenue })),\n    flags,\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        320
+      ],
+      "id": "02c054ec-27a2-5f31-9532-f7f52e0cb6bc",
+      "name": "Build briefing"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.text }}",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        320
+      ],
+      "id": "bfe64d57-26b8-564f-93d3-d0c5f49d0da9",
+      "name": "Send to chat (optional)",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_ME",
+          "name": "Telegram account"
+        }
+      },
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Paste your order rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paste your order rows": {
+      "main": [
+        [
+          {
+            "node": "Parse CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse CSV": {
+      "main": [
+        [
+          {
+            "node": "Build briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build briefing": {
+      "main": [
+        [
+          {
+            "node": "Send to chat (optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Seoul"
+  },
+  "pinData": {},
+  "tags": []
+}
