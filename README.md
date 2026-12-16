@@ -148,6 +148,19 @@ whole daily loop, with the plumbing that makes it run unattended:
 
 More small tools for one-person stores: **[goodnews02.gumroad.com](https://goodnews02.gumroad.com)**.
 
+### When the problem is the quote, not the report
+
+The briefing tells you how the store did. These two workbooks decide what you charge the store
+for the work — same studio, same "count it before you promise it" idea:
+
+| Tool | What it counts | Price |
+|---|---|---|
+| [Shopify Variant & Scope Kit](https://goodnews02.gumroad.com/l/shopify-variant-scope-kit) | 4 products × 3 colours × 5 sizes = 60 variants, what the agreed quote included, and the $4-per-extra-variant line to send the client; duplicate-SKU and missing-image checks before handoff | $99 (team of 5: $149) |
+| [SaaS Pricing & Unit Economics Calculator](https://goodnews02.gumroad.com/l/saas-pricing-unit-economics) | ARPA after annual discounts, gross profit LTV/CAC, payback, price floor and a 12-month repricing forecast, from one closed month | $79 (agency: $129) |
+
+Both are offline Excel workbooks (no macros, no store login) with a worked example and a guide;
+the free workflow above is the only thing here that runs inside n8n.
+
 ## FAQ
 
 **Does it send my data anywhere?** No. The free workflow runs locally in your n8n instance;
